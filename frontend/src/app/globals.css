@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* ════════════════════════════════════════════════════════════════════════════
+   FinSight AI — terminal design system (Tailwind v4, dark-only)
+   Background #0A0A0A · cards #111 · subtle borders · emerald/amber/red accents.
+   ════════════════════════════════════════════════════════════════════════════ */
+@theme {
+  /* surfaces */
+  --color-background: #0a0a0a;
+  --color-surface: #111113;
+  --color-surface-2: #161619;
+  --color-elevated: #1b1b1f;
+  --color-border: #232328;
+  --color-border-strong: #313138;
+
+  /* text */
+  --color-foreground: #ededee;
+  --color-muted: #9a9aa4;
+  --color-faint: #6a6a73;
+
+  /* semantic accents */
+  --color-positive: #10b981;
+  --color-positive-soft: #0e3b30;
+  --color-warning: #f59e0b;
+  --color-warning-soft: #3a2c0c;
+  --color-negative: #ef4444;
+  --color-negative-soft: #3a1616;
+  --color-accent: #10b981;
+  --color-info: #38bdf8;
+  --color-ring: #10b981;
+
+  /* type */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* radius */
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    color-scheme: dark;
+    background-color: var(--color-background);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 32%, transparent);
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* tabular monospace for all financial figures */
+@utility text-numeric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* small uppercase label used on metric cards / section headers */
+@utility label-caps {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--color-muted);
+}
+
+/* faint grid texture for empty/hero panels */
+@utility panel-grid {
+  background-image: linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ── Export-to-PDF print styles ─────────────────────────────────────────── */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0a0a0a !important;
+  }
+  .print-surface {
+    background: #ffffff !important;
+    border: 1px solid #e5e5e5 !important;
+    box-shadow: none !important;
+  }
+}
