@@ -1,0 +1,43 @@
+# ─── Node / Next.js ───────────────────────────────────────────────
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# ─── Env files (NEVER commit secrets) ─────────────────────────────
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# ─── Python ───────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ─── ML / RAG artifacts ───────────────────────────────────────────
+backend/data/
+*.faiss
+*.index
+.cache/
+.huggingface/
+models_cache/
+
+# ─── Editors / OS ─────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# ─── Vercel ───────────────────────────────────────────────────────
+.vercel
