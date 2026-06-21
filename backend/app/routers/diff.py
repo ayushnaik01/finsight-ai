@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..config import get_settings
 from ..deps import CurrentUser, get_current_user, limiter
 from ..logging_config import get_logger
-from ..models.schemas import DiffRequest, DiffResponse, ResearchDiff
+from ..models.schemas import DiffRequest, DiffResponse, MessageResponse, ResearchDiff, SavedDiffItem
 from ..services import llm, prompts, rag
 from ..services.llm import LLMError, LLMNotConfigured
 from ..services.supabase_client import get_supabase
@@ -177,3 +177,48 @@ async def research_diff(
         report_id=report_id,
         generated_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+# ── Saved diffs / history (bonus) ────────────────────────────────────────────
+@router.get("", response_model=list[SavedDiffItem])
+async def list_diffs(user: CurrentUser = Depends(get_current_user)) -> list[SavedDiffItem]:
+    client = _require_supabase()
+    res = (
+        client.table("diff_reports")
+        .select("id,label_a,label_b,created_at")
+        .eq("user_id", user.id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return [SavedDiffItem(**r) for r in (res.data or [])]
+
+
+@router.get("/{report_id}", response_model=DiffResponse)
+async def get_diff(report_id: str, user: CurrentUser = Depends(get_current_user)) -> DiffResponse:
+    client = _require_supabase()
+    res = (
+        client.table("diff_reports")
+        .select("*")
+        .eq("id", report_id)
+        .eq("user_id", user.id)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Diff report not found.")
+    row = res.data[0]
+    return DiffResponse(
+        label_a=row.get("label_a") or "Document A",
+        label_b=row.get("label_b") or "Document B",
+        diff=ResearchDiff(**(row.get("payload") or {})),
+        model=row.get("model") or "",
+        report_id=row.get("id"),
+        generated_at=row.get("created_at") or "",
+    )
+
+
+@router.delete("/{report_id}", response_model=MessageResponse)
+async def delete_diff(report_id: str, user: CurrentUser = Depends(get_current_user)) -> MessageResponse:
+    client = _require_supabase()
+    client.table("diff_reports").delete().eq("id", report_id).eq("user_id", user.id).execute()
+    return MessageResponse(message="Diff report deleted.")

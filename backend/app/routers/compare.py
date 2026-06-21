@@ -10,7 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..config import get_settings
 from ..deps import CurrentUser, get_current_user, limiter
 from ..logging_config import get_logger
-from ..models.schemas import CompareRequest, CompareResponse, ComparisonInsight
+from ..models.schemas import (
+    CompanyResponse,
+    CompareRequest,
+    CompareResponse,
+    ComparisonInsight,
+    MessageResponse,
+    SavedComparisonItem,
+)
 from ..services import llm, market_data, prompts
 from ..services.llm import LLMError, LLMNotConfigured
 from ..services.supabase_client import get_supabase
@@ -97,3 +104,61 @@ async def compare_companies(
         report_id=report_id,
         generated_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+# ── Saved comparisons / history (bonus) ──────────────────────────────────────
+def _require_supabase():
+    client = get_supabase()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Saved comparisons require Supabase to be configured.")
+    return client
+
+
+@router.get("", response_model=list[SavedComparisonItem])
+async def list_comparisons(user: CurrentUser = Depends(get_current_user)) -> list[SavedComparisonItem]:
+    client = _require_supabase()
+    res = (
+        client.table("comparison_reports")
+        .select("id,ticker_a,ticker_b,created_at")
+        .eq("user_id", user.id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return [SavedComparisonItem(**r) for r in (res.data or [])]
+
+
+@router.get("/{report_id}", response_model=CompareResponse)
+async def get_comparison(report_id: str, user: CurrentUser = Depends(get_current_user)) -> CompareResponse:
+    client = _require_supabase()
+    res = (
+        client.table("comparison_reports")
+        .select("*")
+        .eq("id", report_id)
+        .eq("user_id", user.id)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Comparison not found.")
+    row = res.data[0]
+    payload = row.get("payload") or {}
+    try:
+        company_a = CompanyResponse.model_validate(payload.get("company_a") or {})
+        company_b = CompanyResponse.model_validate(payload.get("company_b") or {})
+    except Exception:
+        raise HTTPException(status_code=500, detail="Stored comparison is malformed.")
+    return CompareResponse(
+        company_a=company_a,
+        company_b=company_b,
+        insight=ComparisonInsight(**(payload.get("insight") or {})),
+        model=row.get("model") or "",
+        report_id=row.get("id"),
+        generated_at=row.get("created_at") or "",
+    )
+
+
+@router.delete("/{report_id}", response_model=MessageResponse)
+async def delete_comparison(report_id: str, user: CurrentUser = Depends(get_current_user)) -> MessageResponse:
+    client = _require_supabase()
+    client.table("comparison_reports").delete().eq("id", report_id).eq("user_id", user.id).execute()
+    return MessageResponse(message="Comparison deleted.")

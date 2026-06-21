@@ -10,7 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..config import get_settings
 from ..deps import CurrentUser, get_current_user, limiter
 from ..logging_config import get_logger
-from ..models.schemas import InvestmentThesis, ResearchRequest, ResearchResponse
+from ..models.schemas import (
+    CompanyResponse,
+    InvestmentThesis,
+    MessageResponse,
+    ResearchRequest,
+    ResearchResponse,
+    SavedResearchItem,
+)
 from ..services import llm, market_data, prompts
 from ..services.llm import LLMError, LLMNotConfigured
 from ..services.supabase_client import get_supabase
@@ -92,3 +99,75 @@ async def generate_research(
         report_id=report_id,
         generated_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+# ── Saved reports / history (bonus) ──────────────────────────────────────────
+def _require_supabase():
+    client = get_supabase()
+    if client is None:
+        raise HTTPException(status_code=503, detail="Saved reports require Supabase to be configured.")
+    return client
+
+
+def _row_to_response(row: dict) -> ResearchResponse:
+    snapshot = row.get("metrics_snapshot") or {}
+    try:
+        company = CompanyResponse.model_validate(snapshot)
+    except Exception:
+        company = CompanyResponse(
+            ticker=row.get("ticker", ""),
+            display_ticker=row.get("ticker", ""),
+            name=row.get("company_name"),
+        )
+    return ResearchResponse(
+        company=company,
+        thesis=InvestmentThesis(**(row.get("thesis") or {})),
+        model=row.get("model") or "",
+        report_id=row.get("id"),
+        generated_at=row.get("created_at") or "",
+    )
+
+
+@router.get("", response_model=list[SavedResearchItem])
+async def list_research(user: CurrentUser = Depends(get_current_user)) -> list[SavedResearchItem]:
+    client = _require_supabase()
+    res = (
+        client.table("research_reports")
+        .select("id,ticker,company_name,thesis,created_at")
+        .eq("user_id", user.id)
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return [
+        SavedResearchItem(
+            id=r["id"],
+            ticker=r.get("ticker", ""),
+            company_name=r.get("company_name"),
+            stance=(r.get("thesis") or {}).get("stance"),
+            created_at=r.get("created_at"),
+        )
+        for r in (res.data or [])
+    ]
+
+
+@router.get("/{report_id}", response_model=ResearchResponse)
+async def get_research(report_id: str, user: CurrentUser = Depends(get_current_user)) -> ResearchResponse:
+    client = _require_supabase()
+    res = (
+        client.table("research_reports")
+        .select("*")
+        .eq("id", report_id)
+        .eq("user_id", user.id)
+        .limit(1)
+        .execute()
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return _row_to_response(res.data[0])
+
+
+@router.delete("/{report_id}", response_model=MessageResponse)
+async def delete_research(report_id: str, user: CurrentUser = Depends(get_current_user)) -> MessageResponse:
+    client = _require_supabase()
+    client.table("research_reports").delete().eq("id", report_id).eq("user_id", user.id).execute()
+    return MessageResponse(message="Report deleted.")

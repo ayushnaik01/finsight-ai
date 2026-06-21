@@ -233,6 +233,31 @@ class WatchlistItem(BaseModel):
 
 
 # ════════════════════════════════════════════════════════════════════════════
+#  Saved reports / history (bonus)
+# ════════════════════════════════════════════════════════════════════════════
+class SavedResearchItem(BaseModel):
+    id: str
+    ticker: str
+    company_name: Optional[str] = None
+    stance: Optional[str] = None
+    created_at: Optional[str] = None
+
+
+class SavedComparisonItem(BaseModel):
+    id: str
+    ticker_a: str
+    ticker_b: str
+    created_at: Optional[str] = None
+
+
+class SavedDiffItem(BaseModel):
+    id: str
+    label_a: Optional[str] = None
+    label_b: Optional[str] = None
+    created_at: Optional[str] = None
+
+
+# ════════════════════════════════════════════════════════════════════════════
 #  Generic
 # ════════════════════════════════════════════════════════════════════════════
 class MessageResponse(BaseModel):
