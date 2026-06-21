@@ -163,6 +163,31 @@ class ChatResponse(BaseModel):
     model: str
 
 
+class ChatSessionSummary(BaseModel):
+    id: str
+    title: str
+    document_id: Optional[str] = None
+    ticker: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class ChatMessageItem(BaseModel):
+    id: str
+    role: str
+    content: str
+    citations: list[Citation] = Field(default_factory=list)
+    created_at: Optional[str] = None
+
+
+class ChatSessionListResponse(BaseModel):
+    sessions: list[ChatSessionSummary]
+
+
+class ChatSessionDetail(BaseModel):
+    session: ChatSessionSummary
+    messages: list[ChatMessageItem]
+
+
 # ════════════════════════════════════════════════════════════════════════════
 #  Research Diff
 # ════════════════════════════════════════════════════════════════════════════
